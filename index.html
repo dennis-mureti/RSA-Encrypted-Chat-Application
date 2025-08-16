@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RSA-AES Encrypted Chat with TCP Sockets</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Alice Panel -->
+        <div class="chat-panel alice">
+            <div class="panel-header">
+                <div class="panel-title">Alice (Server)</div>
+                <div class="panel-subtitle">RSA Key Generator & TCP Server</div>
+            </div>
+            
+            <div class="key-section">
+                <div class="key-title">RSA Key Pair Generation</div>
+                <button id="generateKeys" class="btn btn-primary">Generate RSA Keys (512-bit)</button>
+                <div id="aliceKeys" style="display: none;">
+                    <div style="margin-top: 10px;">
+                        <div class="key-title">Public Key (n, e):</div>
+                        <div id="alicePublicKey" class="key-display"></div>
+                    </div>
+                    <div style="margin-top: 10px;">
+                        <div class="key-title">Private Key (d):</div>
+                        <div id="alicePrivateKey" class="key-display"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="connection-section">
+                <div class="connection-controls">
+                    <div class="input-group">
+                        <label>Server Port:</label>
+                        <input type="number" id="alicePort" value="8080" min="1024" max="65535">
+                    </div>
+                    <button id="startAliceServer" class="btn btn-success" disabled>Start TCP Server</button>
+                    <button id="sendPublicKey" class="btn btn-primary" disabled>Send Public Key to Bob</button>
+                </div>
+                <div id="aliceStatus" class="status disconnected">Generate keys first, then start server</div>
+            </div>
+            
+            <div class="tcp-flow">
+                <h4>TCP Communication Flow</h4>
+                <div class="tcp-step" id="alice-step-1">
+                    <div class="step-number">1</div>
+                    <div>Start TCP Server on specified port</div>
+                </div>
+                <div class="tcp-step" id="alice-step-2">
+                    <div class="step-number">2</div>
+                    <div>Accept connection from Bob</div>
+                </div>
+                <div class="tcp-step" id="alice-step-3">
+                    <div class="step-number">3</div>
+                    <div>Send RSA public key via TCP socket</div>
+                </div>
+                <div class="tcp-step" id="alice-step-4">
+                    <div class="step-number">4</div>
+                    <div>Receive encrypted messages from Bob</div>
+                </div>
+            </div>
+            
+            <div class="chat-area">
+                <div id="aliceMessages" class="messages"></div>
+                <div class="message-input">
+                    <input type="text" id="aliceInput" placeholder="Type reply to Bob..." disabled>
+                    <button id="aliceSend" class="btn btn-primary" disabled>Send</button>
+                </div>
+            </div>
+            
+            <div id="aliceTcpInfo" class="tcp-info" style="display: none;">
+                <h4>📡 TCP Socket Data</h4>
+                <div id="aliceTcpData" class="tcp-data"></div>
+            </div>
+            
+            <div id="aliceEncryption" class="encryption-info" style="display: none;">
+                <h4>🔓 RSA Decryption Process</h4>
+                <div id="aliceDecrypted" class="cipher-text"></div>
+            </div>
+        </div>
+
+        <!-- Bob Panel -->
+        <div class="chat-panel bob">
+            <div class="panel-header">
+                <div class="panel-title">Bob (Client)</div>
+                <div class="panel-subtitle">TCP Client & Message Encryptor</div>
+            </div>
+            
+            <div class="key-section">
+                <div class="key-title">Alice's Public Key (Received via TCP)</div>
+                <div id="bobPublicKey" class="key-display">Waiting for Alice's public key via TCP socket...</div>
+            </div>
+            
+            <div class="connection-section">
+                <div class="connection-controls">
+                    <div class="input-group">
+                        <label>Server Host:</label>
+                        <input type="text" id="bobHost" value="localhost">
+                    </div>
+                    <div class="input-group">
+                        <label>Server Port:</label>
+                        <input type="number" id="bobPort" value="8080" min="1024" max="65535">
+                    </div>
+                    <button id="connectBob" class="btn btn-primary">Connect to Alice's TCP Server</button>
+                </div>
+                <div id="bobStatus" class="status disconnected">Ready to connect to Alice's server</div>
+            </div>
+            
+            <div class="tcp-flow">
+                <h4>TCP Communication Flow</h4>
+                <div class="tcp-step" id="bob-step-1">
+                    <div class="step-number">1</div>
+                    <div>Connect to Alice's TCP server</div>
+                </div>
+                <div class="tcp-step" id="bob-step-2">
+                    <div class="step-number">2</div>
+                    <div>Receive RSA public key via TCP socket</div>
+                </div>
+                <div class="tcp-step" id="bob-step-3">
+                    <div class="step-number">3</div>
+                    <div>Encrypt messages using Alice's public key</div>
+                </div>
+                <div class="tcp-step" id="bob-step-4">
+                    <div class="step-number">4</div>
+                    <div>Send encrypted messages via TCP socket</div>
+                </div>
+            </div>
+              
+            <div class="chat-area">
+                <div id="bobMessages" class="messages"></div>
+                <div class="message-input">
+                    <input type="text" id="bobInput" placeholder="Type message to Alice..." disabled>
+                    <button id="bobSend" class="btn btn-primary" disabled>
+                        <span class="material-icons" style="vertical-align:middle;">send</span>
+                        <span class="btn-label">Encrypt & Send</span>
+                    </button>
+                </div>
+                <div class="file-input-group">
+                    <label for="bobFileInput" class="file-label">
+                        <span class="material-icons" style="vertical-align:middle;">attach_file</span>
+                        <span>Select file</span>
+                    </label>
+                    <input type="file" id="bobFileInput" style="display:none;" />
+                    <span id="bobFileName" class="file-name">No file chosen</span>
+                    <button id="bobSendFile" class="btn btn-secondary" disabled>
+                        <span class="material-icons" style="vertical-align:middle;">cloud_upload</span>
+                        <span class="btn-label">Send File</span>
+                    </button>
+                </div>
+                <div class="file-help">Supported: images, PDFs, txt, zip (max 10MB)</div>
+            </div>
+            
+            <div id="bobTcpInfo" class="tcp-info" style="display: none;">
+                <h4>📡 TCP Socket Data</h4>
+                <div id="bobTcpData" class="tcp-data"></div>
+            </div> 
+            
+            <div id="bobEncryption" class="encryption-info" style="display: none;">
+                <h4>🔒 RSA Encryption Process</h4>
+                <div id="bobEncrypted" class="cipher-text"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Load all JavaScript files in order -->
+    <script src="rsa.js"></script>
+    <script src="tcp-socket.js"></script>
+    <script src="chat-app.js"></script>
+    <script src="main.js"></script>
+</body>
+</html>
